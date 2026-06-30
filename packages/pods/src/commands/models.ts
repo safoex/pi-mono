@@ -4,6 +4,7 @@ import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { getActivePod, loadConfig, saveConfig } from "../config.js";
+import { getModelBaseUrl, getTunnelCommand } from "../connection.js";
 import { getModelConfig, getModelName, isKnownModel } from "../model-configs.js";
 import { sshExec } from "../ssh.js";
 import type { Pod } from "../types.js";
@@ -33,13 +34,33 @@ const getPod = (podOverride?: string): { name: string; pod: Pod } => {
 /**
  * Find next available port starting from 8001
  */
-const getNextPort = (pod: Pod): number => {
+const getNextPort = async (pod: Pod): Promise<number> => {
 	const usedPorts = Object.values(pod.models).map((m) => m.port);
+	const remotePorts = await getListeningPorts(pod);
+	const reservedPorts = new Set([...usedPorts, ...remotePorts]);
 	let port = 8001;
-	while (usedPorts.includes(port)) {
+	while (reservedPorts.has(port)) {
 		port++;
 	}
 	return port;
+};
+
+const getListeningPorts = async (pod: Pod): Promise<number[]> => {
+	const result = await sshExec(pod.ssh, "ss -ltnH | awk '{print $4}'");
+	if (result.exitCode !== 0) {
+		return [];
+	}
+
+	const ports = new Set<number>();
+	for (const line of result.stdout.split("\n")) {
+		const match = line.trim().match(/:(\d+)$/);
+		if (!match) continue;
+		const port = parseInt(match[1], 10);
+		if (!Number.isNaN(port)) {
+			ports.add(port);
+		}
+	}
+	return Array.from(ports);
 };
 
 /**
@@ -98,7 +119,7 @@ export const startModel = async (
 		process.exit(1);
 	}
 
-	const port = getNextPort(pod);
+	const port = await getNextPort(pod);
 
 	// Determine GPU allocation and vLLM args
 	let gpus: number[] = [];
@@ -270,9 +291,8 @@ WRAPPER
 
 	// Stream logs with color support, watching for startup complete
 	const sshParts = pod.ssh.split(" ");
-	const sshCommand = sshParts[0]; // "ssh"
-	const sshArgs = sshParts.slice(1); // ["root@86.38.238.55"]
-	const host = sshArgs[0].split("@")[1] || "localhost";
+	const sshCommand = sshParts[0];
+	const sshArgs = sshParts.slice(1);
 	const tailCmd = `tail -f ~/.vllm_logs/${name}.log`;
 
 	// Build the full args array for spawn
@@ -364,18 +384,25 @@ WRAPPER
 		process.exit(1);
 	} else if (startupComplete) {
 		// Model started successfully - output connection details
+		const baseUrl = getModelBaseUrl(pod, port);
 		console.log(`\n${chalk.green("✓ Model started successfully!")}`);
 		console.log(`\n${chalk.bold("Connection Details:")}`);
 		console.log(chalk.cyan("─".repeat(50)));
-		console.log(chalk.white("Base URL:    ") + chalk.yellow(`http://${host}:${port}/v1`));
+		console.log(chalk.white("Base URL:    ") + chalk.yellow(baseUrl));
 		console.log(chalk.white("Model:       ") + chalk.yellow(modelId));
 		console.log(chalk.white("API Key:     ") + chalk.yellow(process.env.PI_API_KEY || "(not set)"));
+		if (pod.provider === "runpod") {
+			console.log(chalk.white("Tunnel:      ") + chalk.yellow(`pi-pods tunnel ${name} --pod ${podName}`));
+		}
 		console.log(chalk.cyan("─".repeat(50)));
 
 		console.log(`\n${chalk.bold("Export for shell:")}`);
-		console.log(chalk.gray(`export OPENAI_BASE_URL="http://${host}:${port}/v1"`));
+		console.log(chalk.gray(`export OPENAI_BASE_URL="${baseUrl}"`));
 		console.log(chalk.gray(`export OPENAI_API_KEY="${process.env.PI_API_KEY || "your-api-key"}"`));
 		console.log(chalk.gray(`export OPENAI_MODEL="${modelId}"`));
+		if (pod.provider === "runpod") {
+			console.log(chalk.gray(`# New terminal: ${getTunnelCommand(pod, port)}`));
+		}
 
 		console.log(`\n${chalk.bold("Example usage:")}`);
 		console.log(
@@ -488,9 +515,6 @@ export const listModels = async (options: { pod?: string }) => {
 	}
 
 	// Get pod SSH host for URL display
-	const sshParts = pod.ssh.split(" ");
-	const host = sshParts.find((p) => p.includes("@"))?.split("@")[1] || "unknown";
-
 	console.log(`Models on pod '${chalk.bold(podName)}':`);
 	for (const name of modelNames) {
 		const model = pod.models[name];
@@ -502,7 +526,10 @@ export const listModels = async (options: { pod?: string }) => {
 					: "GPU unknown";
 		console.log(`  ${chalk.green(name)} - Port ${model.port} - ${gpuStr} - PID ${model.pid}`);
 		console.log(`    Model: ${chalk.gray(model.model)}`);
-		console.log(`    URL: ${chalk.cyan(`http://${host}:${model.port}/v1`)}`);
+		console.log(`    URL: ${chalk.cyan(getModelBaseUrl(pod, model.port))}`);
+		if (pod.provider === "runpod") {
+			console.log(`    Tunnel: ${chalk.gray(`pi-pods tunnel ${name} --pod ${podName}`)}`);
+		}
 	}
 
 	// Optionally verify processes are still running

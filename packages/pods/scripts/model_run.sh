@@ -26,7 +26,7 @@ export RICH_FORCE_TERMINAL=1
 export CLICOLOR_FORCE=1
 
 # Source virtual environment
-source /root/venv/bin/activate
+source "$HOME/venv/bin/activate"
 
 echo "========================================="
 echo "Model Run: $NAME"

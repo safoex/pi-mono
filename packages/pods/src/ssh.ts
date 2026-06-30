@@ -115,11 +115,19 @@ export const scpFile = async (sshCmd: string, localPath: string, remotePath: str
 	const sshParts = sshCmd.split(" ").filter((p) => p);
 	let host = "";
 	let port = "22";
+	let identityFile: string | undefined;
+	const extraOpts: string[] = [];
 	let i = 1; // Skip 'ssh'
 
 	while (i < sshParts.length) {
 		if (sshParts[i] === "-p" && i + 1 < sshParts.length) {
 			port = sshParts[i + 1];
+			i += 2;
+		} else if (sshParts[i] === "-i" && i + 1 < sshParts.length) {
+			identityFile = sshParts[i + 1];
+			i += 2;
+		} else if (sshParts[i] === "-o" && i + 1 < sshParts.length) {
+			extraOpts.push("-o", sshParts[i + 1]);
 			i += 2;
 		} else if (!sshParts[i].startsWith("-")) {
 			host = sshParts[i];
@@ -135,7 +143,11 @@ export const scpFile = async (sshCmd: string, localPath: string, remotePath: str
 	}
 
 	// Build SCP command
-	const scpArgs = ["-P", port, localPath, `${host}:${remotePath}`];
+	const scpArgs: string[] = ["-P", port, ...extraOpts];
+	if (identityFile) {
+		scpArgs.push("-i", identityFile);
+	}
+	scpArgs.push(localPath, `${host}:${remotePath}`);
 
 	return new Promise((resolve) => {
 		const proc = spawn("scp", scpArgs, { stdio: "inherit" });

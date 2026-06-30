@@ -1,6 +1,8 @@
-# pi
+# pi-pods
 
 Deploy and manage LLMs on GPU pods with automatic vLLM configuration for agentic workloads.
+
+**Command name:** This package installs as `pi-pods`, not `pi`. The `pi` command is from the coding agent package (`@mariozechner/pi-coding-agent`).
 
 ## Installation
 
@@ -25,17 +27,17 @@ export HF_TOKEN=your_huggingface_token      # Get from https://huggingface.co/se
 export PI_API_KEY=your_api_key              # Any string you want for API authentication
 
 # Setup a DataCrunch pod with NFS storage (models path auto-extracted)
-pi pods setup dc1 "ssh root@1.2.3.4" \
+pi-pods pods setup dc1 "ssh root@1.2.3.4" \
   --mount "sudo mount -t nfs -o nconnect=16 nfs.fin-02.datacrunch.io:/your-pseudo /mnt/hf-models"
 
 # Start a model (automatic configuration for known models)
-pi start Qwen/Qwen2.5-Coder-32B-Instruct --name qwen
+pi-pods start Qwen/Qwen2.5-Coder-32B-Instruct --name qwen
 
 # Send a single message to the model
-pi agent qwen "What is the Fibonacci sequence?"
+pi-pods agent qwen "What is the Fibonacci sequence?"
 
 # Interactive chat mode with file system tools
-pi agent qwen -i
+pi-pods agent qwen -i
 
 # Use with any OpenAI-compatible client
 export OPENAI_BASE_URL='http://1.2.3.4:8001/v1'
@@ -66,7 +68,13 @@ export OPENAI_API_KEY=$PI_API_KEY
 - Cannot share between running pods simultaneously
 - Good for single-pod workflows
 
+**Nebius** - Automatic VM provisioning
+- Managed VMs with NVIDIA GPUs, no dashboard clicks
+- Full lifecycle: create, warmup, stop, destroy
+- TTL auto-pause with detached watchdog
+
 ### Also Works With
+- Nebius Cloud — managed VMs with NVIDIA GPUs, automatic provisioning
 - Vast.ai (volumes locked to specific machine)
 - Prime Intellect (no persistent storage)
 - AWS EC2 (with EFS setup)
@@ -77,16 +85,16 @@ export OPENAI_API_KEY=$PI_API_KEY
 ### Pod Management
 
 ```bash
-pi pods setup <name> "<ssh>" [options]        # Setup new pod
+pi-pods pods setup <name> "<ssh>" [options]        # Setup new pod
   --mount "<mount_command>"                   # Run mount command during setup
   --models-path <path>                        # Override extracted path (optional)
   --vllm release|nightly|gpt-oss              # vLLM version (default: release)
 
-pi pods                                       # List all configured pods
-pi pods active <name>                         # Switch active pod
-pi pods remove <name>                         # Remove pod from local config
-pi shell [<name>]                             # SSH into pod
-pi ssh [<name>] "<command>"                   # Run command on pod
+pi-pods pods                                       # List all configured pods
+pi-pods pods active <name>                         # Switch active pod
+pi-pods pods remove <name>                         # Remove pod from local config
+pi-pods shell [<name>]                             # SSH into pod
+pi-pods ssh [<name>] "<command>"                   # Run command on pod
 ```
 
 **Note**: When using `--mount`, the models path is automatically extracted from the mount command's target directory. You only need `--models-path` if not using `--mount` or to override the extracted path.
@@ -100,25 +108,25 @@ pi ssh [<name>] "<command>"                   # Run command on pod
 ### Model Management
 
 ```bash
-pi start <model> --name <name> [options]  # Start a model
+pi-pods start <model> --name <name> [options]  # Start a model
   --memory <percent>      # GPU memory: 30%, 50%, 90% (default: 90%)
   --context <size>        # Context window: 4k, 8k, 16k, 32k, 64k, 128k
   --gpus <count>          # Number of GPUs to use (predefined models only)
   --pod <name>            # Target specific pod (overrides active)
   --vllm <args...>        # Pass custom args directly to vLLM
 
-pi stop [<name>]          # Stop model (or all if no name given)
-pi list                   # List running models with status
-pi logs <name>            # Stream model logs (tail -f)
+pi-pods stop [<name>]          # Stop model (or all if no name given)
+pi-pods list                   # List running models with status
+pi-pods logs <name>            # Stream model logs (tail -f)
 ```
 
 ### Agent & Chat Interface
 
 ```bash
-pi agent <name> "<message>"               # Single message to model
-pi agent <name> "<msg1>" "<msg2>"         # Multiple messages in sequence
-pi agent <name> -i                        # Interactive chat mode
-pi agent <name> -i -c                     # Continue previous session
+pi-pods agent <name> "<message>"               # Single message to model
+pi-pods agent <name> "<msg1>" "<msg2>"         # Multiple messages in sequence
+pi-pods agent <name> -i                        # Interactive chat mode
+pi-pods agent <name> -i -c                     # Continue previous session
 
 # Standalone OpenAI-compatible agent (works with any API)
 pi-agent --base-url http://localhost:8000/v1 --model llama-3.1 "Hello"
@@ -136,34 +144,34 @@ The agent includes tools for file operations (read, list, bash, glob, rg) to tes
 ### Qwen Models
 ```bash
 # Qwen2.5-Coder-32B - Excellent coding model, fits on single H100/H200
-pi start Qwen/Qwen2.5-Coder-32B-Instruct --name qwen
+pi-pods start Qwen/Qwen2.5-Coder-32B-Instruct --name qwen
 
 # Qwen3-Coder-30B - Advanced reasoning with tool use
-pi start Qwen/Qwen3-Coder-30B-A3B-Instruct --name qwen3
+pi-pods start Qwen/Qwen3-Coder-30B-A3B-Instruct --name qwen3
 
 # Qwen3-Coder-480B - State-of-the-art on 8xH200 (data-parallel mode)
-pi start Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8 --name qwen-480b
+pi-pods start Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8 --name qwen-480b
 ```
 
 ### GPT-OSS Models
 ```bash
 # Requires special vLLM build during setup
-pi pods setup gpt-pod "ssh root@1.2.3.4" --models-path /workspace --vllm gpt-oss
+pi-pods pods setup gpt-pod "ssh root@1.2.3.4" --models-path /workspace --vllm gpt-oss
 
 # GPT-OSS-20B - Fits on 16GB+ VRAM
-pi start openai/gpt-oss-20b --name gpt20
+pi-pods start openai/gpt-oss-20b --name gpt20
 
 # GPT-OSS-120B - Needs 60GB+ VRAM
-pi start openai/gpt-oss-120b --name gpt120
+pi-pods start openai/gpt-oss-120b --name gpt120
 ```
 
 ### GLM Models
 ```bash
 # GLM-4.5 - Requires 8-16 GPUs, includes thinking mode
-pi start zai-org/GLM-4.5 --name glm
+pi-pods start zai-org/GLM-4.5 --name glm
 
 # GLM-4.5-Air - Smaller version, 1-2 GPUs
-pi start zai-org/GLM-4.5-Air --name glm-air
+pi-pods start zai-org/GLM-4.5-Air --name glm-air
 ```
 
 ### Custom Models with --vllm
@@ -172,15 +180,15 @@ For models not in the predefined list, use `--vllm` to pass arguments directly t
 
 ```bash
 # DeepSeek with custom settings
-pi start deepseek-ai/DeepSeek-V3 --name deepseek --vllm \
+pi-pods start deepseek-ai/DeepSeek-V3 --name deepseek --vllm \
   --tensor-parallel-size 4 --trust-remote-code
 
 # Mistral with pipeline parallelism
-pi start mistralai/Mixtral-8x22B-Instruct-v0.1 --name mixtral --vllm \
+pi-pods start mistralai/Mixtral-8x22B-Instruct-v0.1 --name mixtral --vllm \
   --tensor-parallel-size 8 --pipeline-parallel-size 2
 
 # Any model with specific tool parser
-pi start some/model --name mymodel --vllm \
+pi-pods start some/model --name mymodel --vllm \
   --tool-call-parser hermes --enable-auto-tool-choice
 ```
 
@@ -201,7 +209,7 @@ DataCrunch offers the best experience with shared NFS storage across pods:
 ### 3. Setup with pi
 ```bash
 # Get mount command from DataCrunch dashboard
-pi pods setup dc1 "ssh root@instance.datacrunch.io" \
+pi-pods pods setup dc1 "ssh root@instance.datacrunch.io" \
   --mount "sudo mount -t nfs -o nconnect=16 nfs.fin-02.datacrunch.io:/your-pseudo /mnt/hf-models"
 
 # Models automatically stored in /mnt/hf-models (extracted from mount command)
@@ -229,31 +237,181 @@ RunPod offers good persistent storage with network volumes:
 ### 3. Setup with pi
 ```bash
 # With network volume
-pi pods setup runpod "ssh root@pod.runpod.io" --models-path /runpod-volume
+pi-pods pods setup runpod "ssh root@pod.runpod.io" --models-path /runpod-volume
 
 # Or use workspace (persists with pod but not shareable)
-pi pods setup runpod "ssh root@pod.runpod.io" --models-path /workspace
+pi-pods pods setup runpod "ssh root@pod.runpod.io" --models-path /workspace
 ```
+
+## RunPod Provisioning (`pi-pods runpod`)
+
+If you have a RunPod API key and a network volume, `pi-pods` can provision, pause, resume, and destroy pods for you — no dashboard clicks. After a first run that remembers your GPU type / volume / model / TTL, the daily loop is just:
+
+```bash
+pi-pods runpod warmup      # create or resume the pod, load the model
+# ... work ...
+pi-pods runpod stop        # pause; volume kept, GPU billing stops
+```
+
+### Prerequisites
+- `RUNPOD_API_KEY` — export your RunPod key: `export RUNPOD_API_KEY=rpa_xxx` ([get one here](https://runpod.io/console/user/settings))
+- `HF_TOKEN` and `PI_API_KEY` as usual (for `pod_setup.sh` and model download)
+- An SSH public key at `~/.ssh/id_ed25519.pub` or `~/.ssh/id_rsa.pub` — auto-injected into the pod as `PUBLIC_KEY`
+- An existing network volume (for model caching across pod recreations)
+
+### First warmup (cold)
+```bash
+export RUNPOD_API_KEY=...
+export HF_TOKEN=...
+export PI_API_KEY=...
+
+# Discover values
+pi-pods runpod gpus | grep 4090        # find the GPU type id
+pi-pods runpod volumes                 # find your volume id
+
+# Provision + load model (first time: all flags required)
+pi-pods runpod warmup \
+  --gpu "NVIDIA GeForce RTX 4090" \
+  --volume vol_xxxxxxxx \
+  --ttl 30m \
+  --disk 50 \
+  --model meta-llama/Llama-3.2-3B-Instruct \
+  --model-name llama3
+```
+
+Expected flow:
+1. Cost confirmation (est. $/hr based on `gpuTypes`).
+2. Pod created, polls until SSH-ready (60–180s).
+3. `pod_setup.sh` runs once — vLLM + PyTorch + FlashInfer installed into the volume (~2–5 min). Marker `/runpod-volume/.pi_setup_done` written so future warmups skip this.
+4. TTL watchdog installed on the pod: auto-pauses itself at the TTL deadline.
+5. `startModel` streams vLLM logs until `Application startup complete`.
+
+### Subsequent warmups
+No flags needed — saved under `config.runpod.lastConfig` in `~/.pi/pods.json`:
+```bash
+pi-pods runpod warmup      # resumes existing pod, re-installs TTL, re-loads model
+```
+Override any field ad-hoc:
+```bash
+pi-pods runpod warmup --ttl 4h --model Qwen/Qwen3-Coder-30B-A3B-Instruct --model-name qwen3
+```
+
+### Commands
+
+```bash
+pi-pods runpod warmup [flags]    # provision/resume + model load
+pi-pods runpod stop              # pause (volume kept, GPU billing stops)
+pi-pods runpod destroy --yes     # terminate (volume kept)
+pi-pods runpod status            # state, uptime, cost, TTL remaining
+pi-pods runpod gpus              # list GPU types (prices sorted ascending)
+pi-pods runpod volumes           # list your network volumes
+pi-pods runpod ttl-cancel        # stop the TTL watchdog, leave the pod running
+pi-pods runpod config            # print saved last-used config
+```
+
+Warmup flags: `--gpu`, `--volume`, `--model`, `--model-name`, `--ttl`, `--disk`, `--image`, `--name`, `--cloud secure|community`, `--spot`, `--memory`, `--context`, `--model-gpus`, `--yes`, `--no-model`, `--force-setup`.
+
+
+## Nebius Provisioning (`pi-pods nebius`)
+
+Nebius Cloud provides managed VMs with NVIDIA GPUs. `pi-pods` can provision, pause, resume, and destroy VMs — no dashboard clicks.
+
+### Prerequisites
+- `nebius` CLI installed and authenticated
+- `HF_TOKEN` and `PI_API_KEY` as usual (for `pod_setup.sh` and model download)
+- An SSH public key at `~/.ssh/id_ed25519.pub` or `~/.ssh/id_rsa.pub` — auto-injected into the VM
+
+### Quick Start
+```bash
+# Create + warmup (first time: most flags required)
+pi-pods nebius create server Qwen/Qwen3-Coder-30B-A3B-Instruct \
+  --name qwen \
+  --platform N200 \
+  --preset NVIDIA_H200_80GB \
+  --subnet-id subnet_xxxxx \
+  --ttl 2h \
+  --boot-disk 500 \
+  --disk-type network_ssd \
+  --user root
+
+# Warmup (positional server or omit for last-used)
+pi-pods nebius warmup qwen              # warmup specific server
+pi-pods nebius warmup                   # warmup last-used server
+
+# Run a local command with OpenAI env vars injected
+pi-pods nebius with qwen -- pi-agent "hello"       # run with specific server
+pi-pods nebius with -- pi-agent "hello"            # run with last-used server
+
+# Stop the VM (preserves state)
+pi-pods nebius stop qwen                    # pause; VM kept
+
+# When done: destroy
+pi-pods nebius destroy qwen --yes           # terminate + remove local state
+
+# Check status
+pi-pods nebius status qwen                  # show instance, model, TTL
+pi-pods nebius last                         # warmup + refresh TTL for last server
+```
+
+### Commands
+
+```bash
+pi-pods nebius create server <hf-model> [flags]   # Create a Nebius VM
+pi-pods nebius warmup [server] [flags]            # Warm up a server, start model
+pi-pods nebius with [server] -- <cmd>             # Run local command with OpenAI env vars
+pi-pods nebius last                               # Warmup + refresh TTL for last-used server
+pi-pods nebius status [server]                    # Show server state, TTL, and model status
+pi-pods nebius stop [server]                      # Stop the VM (preserves state)
+pi-pods nebius destroy [server] [--yes]           # Destroy the VM and remove local state
+```
+
+Omitting the server name on `warmup`, `with`, `status`, `stop`, and `destroy` uses the last-used server. Use `--` to separate the server name from the command in `with`.
+
+Create/warmup flags: `--name`, `--platform`, `--preset`, `--subnet-id`, `--image-id`, `--image-family`, `--ttl`, `--vllm`, `--vllm-arg`, `--memory`, `--context`, `--model-gpus`, `--parent-id`, `--user`, `--boot-disk`, `--disk-type`, `--yes`, `--no-model`, `--force-setup`.
+
+### TTL auto-pause
+`--ttl 2h` installs a local detached watchdog process that stops the VM via the Nebius CLI after the deadline. Pausing stops all processes, so the watchdog is re-armed automatically on every `warmup`. TTL state is kept locally in `~/.pi/pods.json` — it survives restarts.
+
+### Normal `pi-pods` commands work transparently
+After warmup, the Nebius VM is registered under the local name (e.g. `qwen`) in `~/.pi/pods.json`, so every other command targets it without extra flags:
+```bash
+pi-pods pods                              # show all pods
+pi-pods list                              # list running models
+pi-pods agent qwen -i                     # chat with it
+pi-pods ssh qwen "nvidia-smi"             # run anything on the VM
+```
+
+### Normal `pi-pods` commands work transparently
+After warmup, the RunPod pod is registered under the local name `runpod` (or `--name <n>`) in `~/.pi/pods.json`, so every other command targets it without extra flags:
+```bash
+pi-pods pods                               # * runpod - 1x NVIDIA GeForce RTX 4090 - ssh ...
+pi-pods list                               # llama3 running
+pi-pods agent llama3 -i                    # chat with it
+pi-pods ssh "nvidia-smi"                   # run anything on the pod
+```
+
+### Recovery
+If warmup fails mid-flight (network drop, Ctrl-C after `createPod`), the pending pod ID is recorded. The next `pi-pods runpod warmup` prompts whether to terminate it so you don't keep getting billed.
 
 
 ## Multi-GPU Support
 
 ### Automatic GPU Assignment
-When running multiple models, pi automatically assigns them to different GPUs:
+When running multiple models, pi-pods automatically assigns them to different GPUs:
 ```bash
-pi start model1 --name m1  # Auto-assigns to GPU 0
-pi start model2 --name m2  # Auto-assigns to GPU 1
-pi start model3 --name m3  # Auto-assigns to GPU 2
+pi-pods start model1 --name m1  # Auto-assigns to GPU 0
+pi-pods start model2 --name m2  # Auto-assigns to GPU 1
+pi-pods start model3 --name m3  # Auto-assigns to GPU 2
 ```
 
 ### Specify GPU Count for Predefined Models
 For predefined models with multiple configurations, use `--gpus` to control GPU usage:
 ```bash
 # Run Qwen on 1 GPU instead of all available
-pi start Qwen/Qwen2.5-Coder-32B-Instruct --name qwen --gpus 1
+pi-pods start Qwen/Qwen2.5-Coder-32B-Instruct --name qwen --gpus 1
 
 # Run GLM-4.5 on 8 GPUs (if it has an 8-GPU config)
-pi start zai-org/GLM-4.5 --name glm --gpus 8
+pi-pods start zai-org/GLM-4.5 --name glm --gpus 8
 ```
 
 If the model doesn't have a configuration for the requested GPU count, you'll see available options.
@@ -262,11 +420,11 @@ If the model doesn't have a configuration for the requested GPU count, you'll se
 For models that don't fit on a single GPU:
 ```bash
 # Use all available GPUs
-pi start meta-llama/Llama-3.1-70B-Instruct --name llama70b --vllm \
+pi-pods start meta-llama/Llama-3.1-70B-Instruct --name llama70b --vllm \
   --tensor-parallel-size 4
 
 # Specific GPU count
-pi start Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8 --name qwen480 --vllm \
+pi-pods start Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8 --name qwen480 --vllm \
   --data-parallel-size 8 --enable-expert-parallel
 ```
 
@@ -354,7 +512,7 @@ The agent supports:
 
 To disable tool calling:
 ```bash
-pi start model --name mymodel --vllm --disable-tool-call-parser
+pi-pods start model --name mymodel --vllm --disable-tool-call-parser
 ```
 
 ## Memory and Context Management
@@ -374,7 +532,7 @@ Sets maximum input + output tokens:
 Example for coding workload:
 ```bash
 # Large context for code analysis, moderate concurrency
-pi start Qwen/Qwen2.5-Coder-32B-Instruct --name coder \
+pi-pods start Qwen/Qwen2.5-Coder-32B-Instruct --name coder \
   --context 64k --memory 70%
 ```
 
@@ -386,10 +544,10 @@ The interactive agent mode (`-i`) saves sessions for each project directory:
 
 ```bash
 # Start new session
-pi agent qwen -i
+pi-pods agent qwen -i
 
 # Continue previous session (maintains chat history)
-pi agent qwen -i -c
+pi-pods agent qwen -i -c
 ```
 
 Sessions are stored in `~/.pi/sessions/` organized by project path and include:
@@ -432,13 +590,13 @@ Each line is a complete JSON object representing an event:
 ### Model Won't Start
 ```bash
 # Check GPU usage
-pi ssh "nvidia-smi"
+pi-pods ssh "nvidia-smi"
 
 # Check if port is in use
-pi list
+pi-pods list
 
 # Force stop all models
-pi stop
+pi-pods stop
 ```
 
 ### Tool Calling Issues
@@ -458,10 +616,10 @@ If using `--vllm nightly` fails, try:
 If the agent shows configuration instead of your message, ensure quotes around messages with special characters:
 ```bash
 # Good
-pi agent qwen "What is this file about?"
+pi-pods agent qwen "What is this file about?"
 
 # Bad (shell might interpret special chars)
-pi agent qwen What is this file about?
+pi-pods agent qwen What is this file about?
 ```
 
 ## Advanced Usage
@@ -469,15 +627,15 @@ pi agent qwen What is this file about?
 ### Working with Multiple Pods
 ```bash
 # Override active pod for any command
-pi start model --name test --pod dev-pod
-pi list --pod prod-pod
-pi stop test --pod dev-pod
+pi-pods start model --name test --pod dev-pod
+pi-pods list --pod prod-pod
+pi-pods stop test --pod dev-pod
 ```
 
 ### Custom vLLM Arguments
 ```bash
 # Pass any vLLM argument after --vllm
-pi start model --name custom --vllm \
+pi-pods start model --name custom --vllm \
   --quantization awq \
   --enable-prefix-caching \
   --max-num-seqs 256 \
@@ -487,13 +645,13 @@ pi start model --name custom --vllm \
 ### Monitoring
 ```bash
 # Watch GPU utilization
-pi ssh "watch -n 1 nvidia-smi"
+pi-pods ssh "watch -n 1 nvidia-smi"
 
 # Check model downloads
-pi ssh "du -sh ~/.cache/huggingface/hub/*"
+pi-pods ssh "du -sh ~/.cache/huggingface/hub/*"
 
 # View all logs
-pi ssh "ls -la ~/.vllm_logs/"
+pi-pods ssh "ls -la ~/.vllm_logs/"
 
 # Check agent session history
 ls -la ~/.pi/sessions/
@@ -503,6 +661,7 @@ ls -la ~/.pi/sessions/
 
 - `HF_TOKEN` - HuggingFace token for model downloads
 - `PI_API_KEY` - API key for vLLM endpoints
+- `RUNPOD_API_KEY` - RunPod API key (required for `pi-pods runpod` commands)
 - `PI_CONFIG_DIR` - Config directory (default: `~/.pi`)
 - `OPENAI_API_KEY` - Used by `pi-agent` when no `--api-key` provided
 

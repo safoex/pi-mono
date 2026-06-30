@@ -1,5 +1,6 @@
 import chalk from "chalk";
 import { getActivePod, loadConfig } from "../config.js";
+import { getModelBaseUrl } from "../connection.js";
 
 // ────────────────────────────────────────────────────────────────────────────────
 // Types
@@ -31,13 +32,6 @@ export async function promptModel(modelName: string, userArgs: string[], opts: P
 		process.exit(1);
 	}
 
-	// Extract host from SSH string
-	const host =
-		pod.ssh
-			.split(" ")
-			.find((p) => p.includes("@"))
-			?.split("@")[1] ?? "localhost";
-
 	// Build the system prompt for code navigation
 	const systemPrompt = `You help the user understand and navigate the codebase in the current working directory.
 
@@ -59,7 +53,7 @@ Current working directory: ${process.cwd()}`;
 	// Add base configuration that we control
 	args.push(
 		"--base-url",
-		`http://${host}:${modelConfig.port}/v1`,
+		getModelBaseUrl(pod, modelConfig.port),
 		"--model",
 		modelConfig.model,
 		"--api-key",

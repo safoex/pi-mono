@@ -56,9 +56,14 @@ fi
 
 echo "=== Starting pod setup ==="
 
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then
+    SUDO="sudo"
+fi
+
 # Install system dependencies
-apt update -y
-apt install -y python3-pip python3-venv git build-essential cmake ninja-build curl wget lsb-release htop pkg-config
+$SUDO apt update -y
+$SUDO apt install -y python3-pip python3-venv git build-essential cmake ninja-build curl wget lsb-release htop pkg-config
 
 # --- Install matching CUDA toolkit -------------------------------------------
 echo "Checking CUDA driver version..."
@@ -98,15 +103,15 @@ if [[ "$NVCC_VERSION" != "$DRIVER_CUDA_VERSION" ]]; then
 
     # Add NVIDIA package repositories
     wget https://developer.download.nvidia.com/compute/cuda/repos/${REPO_PATH}/x86_64/cuda-keyring_1.1-1_all.deb
-    dpkg -i cuda-keyring_1.1-1_all.deb
+    $SUDO dpkg -i cuda-keyring_1.1-1_all.deb
     rm cuda-keyring_1.1-1_all.deb
-    apt-get update
+    $SUDO apt-get update
 
     # Install specific CUDA toolkit version
     # Convert version format (12.9 -> 12-9)
     CUDA_VERSION_APT=$(echo $DRIVER_CUDA_VERSION | sed 's/\./-/')
     echo "Installing cuda-toolkit-${CUDA_VERSION_APT}..."
-    apt-get install -y cuda-toolkit-${CUDA_VERSION_APT}
+    $SUDO apt-get install -y cuda-toolkit-${CUDA_VERSION_APT}
 
     # Add CUDA to PATH
     export PATH=/usr/local/cuda-${DRIVER_CUDA_VERSION}/bin:$PATH
@@ -162,9 +167,9 @@ echo "Installing vLLM and dependencies (version: $VLLM_VERSION)..."
 case "$VLLM_VERSION" in
     release)
         echo "Installing vLLM release with PyTorch..."
-        # Install vLLM with automatic PyTorch backend selection
-        # vLLM will automatically install the correct PyTorch version
-        uv pip install vllm>=0.10.0 --torch-backend=auto || {
+        # Nebius CUDA 13 images can run CUDA 12 wheels through the driver, while
+        # current vLLM release wheels may still link against CUDA 12 runtime libs.
+        uv pip install vllm>=0.10.0 --torch-backend=cu129 || {
             echo "ERROR: Failed to install vLLM"
             exit 1
         }
@@ -173,10 +178,12 @@ case "$VLLM_VERSION" in
         echo "Installing vLLM nightly with PyTorch..."
         echo "This will install the latest nightly build of vLLM..."
 
-        # Install vLLM nightly with PyTorch
+        # Pin nightly to the explicit CUDA 12.9 index. The generic nightly
+        # endpoint can resolve to a wheel variant that does not match the
+        # runtime libraries available on the pod.
         uv pip install -U vllm \
-            --torch-backend=auto \
-            --extra-index-url https://wheels.vllm.ai/nightly || {
+            --torch-backend=cu129 \
+            --extra-index-url https://wheels.vllm.ai/nightly/cu129 || {
             echo "ERROR: Failed to install vLLM nightly"
             exit 1
         }
@@ -256,8 +263,10 @@ echo "Storage path: $MODELS_PATH"
 # Check if the path exists and is writable
 if [ ! -d "$MODELS_PATH" ]; then
     echo "Creating model storage directory: $MODELS_PATH"
-    mkdir -p "$MODELS_PATH"
+    $SUDO mkdir -p "$MODELS_PATH"
 fi
+
+$SUDO chown -R "$(id -u):$(id -g)" "$MODELS_PATH"
 
 if [ ! -w "$MODELS_PATH" ]; then
     echo "ERROR: Model storage path is not writable: $MODELS_PATH"
@@ -271,7 +280,7 @@ mkdir -p "${MODELS_PATH}/huggingface/hub"
 # Remove any existing cache directory or symlink
 if [ -e ~/.cache/huggingface ] || [ -L ~/.cache/huggingface ]; then
     echo "Removing existing ~/.cache/huggingface..."
-    rm -rf ~/.cache/huggingface 2>/dev/null || true
+    rm -rf ~/.cache/huggingface 2>/dev/null || $SUDO rm -rf ~/.cache/huggingface
 fi
 
 # Create parent directory if needed
