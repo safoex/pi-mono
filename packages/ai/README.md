@@ -56,6 +56,7 @@ Unified LLM API with automatic model discovery, provider configuration, token an
 - **Mistral**
 - **Groq**
 - **Cerebras**
+- **DeepSeek**
 - **xAI**
 - **OpenRouter**
 - **Vercel AI Gateway**

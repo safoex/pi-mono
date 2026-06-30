@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added DeepSeek V4 direct provider selection via `DEEPSEEK_API_KEY`.
+
 ## [0.69.0] - 2026-04-22
 
 ### New Features
